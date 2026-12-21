@@ -11,3 +11,5 @@ export interface PhotoTemplate {
   accent: string;
   access: TemplateAccess;
 }
+
+export type PublicTemplate = PhotoTemplate & { usable: boolean };

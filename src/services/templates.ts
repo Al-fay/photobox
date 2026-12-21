@@ -1,7 +1,9 @@
 import { getTemplate, templates } from "@/config/templates";
-import type { PhotoTemplate, TemplateAccess } from "@/types/template";
-
-export type PublicTemplate = PhotoTemplate & { usable: boolean };
+import type {
+  PhotoTemplate,
+  TemplateAccess,
+  PublicTemplate,
+} from "@/types/template";
 
 const toPublic = (t: PhotoTemplate): PublicTemplate => ({
   ...t,
