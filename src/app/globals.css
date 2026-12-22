@@ -5,12 +5,6 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/*
-  Token dasar mengikuti konvensi shadcn/ui.
-  CATATAN: ini token sementara. Tema tweakcn belum terpasang karena
-  tweakcn.com tidak bisa diakses dari sandbox. Jalankan perintah tema di
-  mesin lokal; ia akan menimpa blok :root / .dark / @theme di bawah.
-*/
 :root {
   --radius: 1rem;
   --background: oklch(0.985 0.012 85);
