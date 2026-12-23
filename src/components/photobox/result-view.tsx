@@ -136,9 +136,8 @@ export function ResultView({
         </p>
       )}
 
-      <div className="flex flex-wrap gap-3">
+      <div className="sticky bottom-0 z-30 -mx-4 flex flex-wrap gap-2 border-t-2 border-border bg-background/90 px-4 py-3 backdrop-blur">
         <Button
-          size="lg"
           className="flex-1"
           disabled={busy || !result}
           onClick={() => result && downloadBlob(result.blob, name)}
@@ -147,7 +146,6 @@ export function ResultView({
         </Button>
         {shareable && (
           <Button
-            size="lg"
             variant="secondary"
             className="flex-1"
             disabled={busy}
@@ -156,13 +154,8 @@ export function ResultView({
             <Share2 aria-hidden /> Bagikan
           </Button>
         )}
-        <Button
-          size="lg"
-          variant="outline"
-          className="w-full"
-          onClick={onRetake}
-        >
-          <RotateCcw aria-hidden /> Ulangi sesi foto
+        <Button variant="outline" className="flex-1" onClick={onRetake}>
+          <RotateCcw aria-hidden /> Ulangi
         </Button>
       </div>
     </div>

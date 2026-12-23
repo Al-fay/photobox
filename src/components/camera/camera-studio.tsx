@@ -136,13 +136,12 @@ export function CameraStudio({ template }: { template: PublicTemplate }) {
         <CameraProblem code={cameraError} onRetry={() => void startCamera()} />
       )}
 
-      {/* Elemen video selalu ada di DOM agar stream bisa dipasang; hanya tampil saat kamera siap. */}
       <div
         className={cn(
-          "relative w-full overflow-hidden rounded-xl border-2 border-foreground/80 bg-black shadow-soft",
+          "relative mx-auto w-full overflow-hidden rounded-xl border-2 border-foreground/80 bg-black shadow-soft",
           view !== "live" && "hidden",
         )}
-        style={{ aspectRatio: aspect }}
+        style={{ aspectRatio: aspect, maxWidth: `calc(46svh * ${aspect})` }}
       >
         <video
           ref={videoRef}
@@ -192,21 +191,17 @@ export function CameraStudio({ template }: { template: PublicTemplate }) {
 
           <ol
             aria-label="Foto yang sudah diambil"
-            className="grid gap-2"
-            style={{
-              gridTemplateColumns: `repeat(${template.frames}, minmax(0, 1fr))`,
-            }}
+            className="flex justify-center gap-2"
           >
             {Array.from({ length: template.frames }, (_, i) => {
               const shot = session.shots[i];
               return (
                 <li
                   key={i}
-                  className="relative overflow-hidden rounded-md border-2 border-border bg-muted"
+                  className="relative h-16 overflow-hidden rounded-md border-2 border-border bg-muted"
                   style={{ aspectRatio: aspect }}
                 >
                   {shot ? (
-                    // eslint-disable-next-line @next/next/no-img-element
                     <img
                       src={shot.url}
                       alt={`Foto ${i + 1}`}
@@ -232,40 +227,36 @@ export function CameraStudio({ template }: { template: PublicTemplate }) {
           )}
 
           <div className="flex flex-col sm:flex-row sm:flex-wrap gap-3">
-            {running ? (
-              <Button
-                variant="outline"
-                size="lg"
-                className="w-full sm:flex-1"
-                onClick={cancel}
-              >
-                <X aria-hidden /> Batal
+            <div className="sticky bottom-0 z-30 -mx-4 flex flex-wrap gap-2 border-t-2 border-border bg-background/90 px-4 py-3 backdrop-blur">
+              {running ? (
+                <Button variant="outline" className="flex-1" onClick={cancel}>
+                  <X aria-hidden /> Batal
+                </Button>
+              ) : (
+                <Button
+                  className="flex-1"
+                  disabled={!videoReady}
+                  onClick={() => void session.start()}
+                >
+                  <Camera aria-hidden />{" "}
+                  {videoReady
+                    ? `Mulai (${template.frames} foto)`
+                    : "Menyiapkan kamera…"}
+                </Button>
+              )}
+              {canSwitch && (
+                <Button
+                  variant="secondary"
+                  disabled={running}
+                  onClick={() => void switchCamera()}
+                >
+                  <SwitchCamera aria-hidden /> Ganti kamera
+                </Button>
+              )}
+              <Button variant="ghost" onClick={leave}>
+                <CameraOff aria-hidden /> Matikan kamera
               </Button>
-            ) : (
-              <Button
-                size="lg"
-                className="w-full sm:flex-1"
-                disabled={!videoReady}
-                onClick={() => void session.start()}
-              >
-                <Camera aria-hidden />{" "}
-                {videoReady
-                  ? `Mulai (${template.frames} foto)`
-                  : "Menyiapkan kamera…"}
-              </Button>
-            )}
-
-            {canSwitch && (
-              <Button
-                variant="secondary"
-                size="lg"
-                disabled={running}
-                onClick={() => void switchCamera()}
-                className="w-full sm:w-auto"
-              >
-                <SwitchCamera aria-hidden /> Ganti kamera
-              </Button>
-            )}
+            </div>
 
             <Button
               variant="ghost"
