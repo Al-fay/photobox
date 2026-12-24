@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Camera,
   CameraOff,
@@ -19,6 +19,8 @@ import { usePhotoSession } from "@/hooks/use-photo-session";
 import { cn } from "@/lib/utils";
 import type { PublicTemplate } from "@/types/template";
 import { ResultView } from "../photobox/result-view";
+import { useFilterPreview } from "@/hooks/use-filter-preview";
+import { PHOTO_FILTERS, type FilterId } from "@/lib/photobox/filters";
 
 export function CameraStudio({ template }: { template: PublicTemplate }) {
   const aspect = FRAME_ASPECT[template.layout];
@@ -36,15 +38,17 @@ export function CameraStudio({ template }: { template: PublicTemplate }) {
     switchCamera,
     capture,
   } = useCamera();
+  const [filter, setFilter] = useState<FilterId>("none");
+  const previewRef = useRef<HTMLCanvasElement>(null);
   const session = usePhotoSession({
     frames: template.frames,
     aspect,
     capture,
+    filter,
     onComplete: stopCamera,
   });
   const { cancel, reset } = session;
 
-  // Kamera mati/error di tengah sesi: batalkan sesi.
   useEffect(() => {
     if (status !== "ready") cancel();
   }, [status, cancel]);
@@ -60,6 +64,14 @@ export function CameraStudio({ template }: { template: PublicTemplate }) {
         : status === "ready"
           ? "live"
           : "intro";
+
+  useFilterPreview({
+    videoRef,
+    canvasRef: previewRef,
+    filter,
+    aspect,
+    enabled: view === "live",
+  });
 
   const leave = () => {
     cancel();
@@ -154,6 +166,35 @@ export function CameraStudio({ template }: { template: PublicTemplate }) {
             facing === "user" && "-scale-x-100",
           )}
         />
+        <canvas
+          ref={previewRef}
+          aria-hidden
+          className={cn(
+            "absolute inset-0 size-full",
+            facing === "user" && "-scale-x-100",
+            filter === "none" && "hidden",
+          )}
+        />
+        {!running && (
+          <div
+            role="group"
+            aria-label="Filter foto"
+            className="absolute inset-x-0 bottom-0 flex gap-2 overflow-x-auto bg-linear-to-t from-black/50 to-transparent px-2 pt-6 pb-2"
+          >
+            {PHOTO_FILTERS.map((f) => (
+              <Button
+                key={f.id}
+                size="sm"
+                variant={filter === f.id ? "default" : "outline"}
+                aria-pressed={filter === f.id}
+                onClick={() => setFilter(f.id)}
+              >
+                {f.label}
+              </Button>
+            ))}
+          </div>
+        )}
+
         {running && session.count !== null && (
           <div
             aria-hidden
@@ -257,14 +298,6 @@ export function CameraStudio({ template }: { template: PublicTemplate }) {
                 <CameraOff aria-hidden /> Matikan kamera
               </Button>
             </div>
-
-            <Button
-              variant="ghost"
-              className="w-full sm:w-auto sm:mx-auto"
-              onClick={leave}
-            >
-              <CameraOff aria-hidden /> Matikan kamera
-            </Button>
           </div>
         </>
       )}
@@ -273,6 +306,7 @@ export function CameraStudio({ template }: { template: PublicTemplate }) {
         <ResultView
           template={template}
           shots={session.shots}
+          initialFilter={filter}
           onRetake={retakeAll}
         />
       )}

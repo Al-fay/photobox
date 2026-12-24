@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { COUNTDOWN_SECONDS, FLASH_MS, SHOT_GAP_MS } from "@/config/photobox";
 import { sleep } from "@/lib/sleep";
-
+import { makeThumb } from "@/lib/photobox/thumb";
+import type { FilterId } from "@/lib/photobox/filters";
 export interface Shot {
   url: string; // object URL sementara (hanya di browser)
   blob: Blob;
@@ -15,7 +16,7 @@ interface Options {
   frames: number;
   aspect: number;
   capture: (aspect: number) => Promise<Blob>;
-  /** Dipanggil sekali setelah semua frame terambil (dipakai untuk mematikan kamera). */
+  filter: FilterId;
   onComplete?: () => void;
 }
 
@@ -23,6 +24,7 @@ export function usePhotoSession({
   frames,
   aspect,
   capture,
+  filter,
   onComplete,
 }: Options) {
   const [phase, setPhase] = useState<Phase>("idle");
@@ -62,7 +64,11 @@ export function usePhotoSession({
         const blob = await capture(aspect);
         if (ctrl.signal.aborted)
           throw new DOMException("Aborted", "AbortError");
-        const url = URL.createObjectURL(blob);
+        const url = await makeThumb(blob, aspect, filter);
+        if (ctrl.signal.aborted) {
+          URL.revokeObjectURL(url);
+          throw new DOMException("Aborted", "AbortError");
+        }
         urlsRef.current.push(url);
         setShots((prev) => [...prev, { url, blob }]);
 
@@ -84,7 +90,7 @@ export function usePhotoSession({
       setFlash(false);
       abortRef.current = null;
     }
-  }, [frames, aspect, capture, onComplete, clear]);
+  }, [frames, aspect, capture,filter, onComplete, clear]);
 
   const cancel = useCallback(() => abortRef.current?.abort(), []);
 

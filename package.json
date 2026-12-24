@@ -7,16 +7,25 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "typecheck": "next typegen && tsc --noEmit"
+    "typecheck": "next typegen && tsc --noEmit",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
+    "db:seed": "tsx scripts/db-seed.ts",
+    "codes:create": "tsx scripts/codes.ts create",
+    "codes:list": "tsx scripts/codes.ts list",
+    "codes:revoke": "tsx scripts/codes.ts revoke",
+    "test": "vitest run"
   },
   "dependencies": {
     "@fontsource-variable/fredoka": "^5.3.1",
     "@fontsource-variable/nunito": "^5.3.1",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
+    "drizzle-orm": "^0.45.4",
     "lucide-react": "^1.94.0",
     "next": "16.5.3",
     "next-themes": "^0.4.6",
+    "postgres": "^4.3.0",
     "radix-ui": "^1.9.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
@@ -25,14 +34,19 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "dotenv": "^18.0.10",
+    "drizzle-kit": "^0.31.11",
     "eslint": "^10",
     "eslint-config-next": "16.5.3",
     "tailwindcss": "4.3.3",
-    "typescript": "^5"
+    "tsx": "^4.23.16",
+    "typescript": "^5",
+    "vitest": "^5.1.2"
   },
   "packageManager": "pnpm@12.30.1"
 }

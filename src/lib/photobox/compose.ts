@@ -1,6 +1,7 @@
 import { FRAME_ASPECT } from "@/config/photobox";
 import { siteConfig } from "@/config/site";
 import type { PhotoTemplate } from "@/types/template";
+import { applyFilter, type FilterId } from "./filters";
 
 export type ComposeTemplate = Pick<
   PhotoTemplate,
@@ -9,6 +10,7 @@ export type ComposeTemplate = Pick<
 export interface ComposeOptions {
   scale: 1 | 2;
   showDate: boolean;
+  filter?: FilterId;
   date?: Date;
 }
 
@@ -114,7 +116,7 @@ export async function composeStrip(
   template: ComposeTemplate,
   opts: ComposeOptions,
 ): Promise<Blob> {
-  const { scale, showDate, date = new Date() } = opts;
+  const { scale, showDate, filter = "none", date = new Date() } = opts;
   const L = layoutOf(template);
 
   const canvas = document.createElement("canvas");
@@ -141,7 +143,22 @@ export async function composeStrip(
       ctx.save();
       roundRect(ctx, x, y, L.fw, L.fh, RADIUS);
       ctx.clip();
-      ctx.drawImage(bmp, x, y, L.fw, L.fh);
+      if (filter === "none") {
+        ctx.drawImage(bmp, x, y, L.fw, L.fh);
+      } else {
+        const pw = Math.round(L.fw * scale);
+        const ph = Math.round(L.fh * scale);
+        const tmp = document.createElement("canvas");
+        tmp.width = pw;
+        tmp.height = ph;
+        const tctx = tmp.getContext("2d", { willReadFrequently: true });
+        if (!tctx) throw new Error("Canvas tidak tersedia");
+        tctx.drawImage(bmp, 0, 0, pw, ph);
+        const data = tctx.getImageData(0, 0, pw, ph);
+        applyFilter(data, filter);
+        tctx.putImageData(data, 0, 0);
+        ctx.drawImage(tmp, x, y, L.fw, L.fh);
+      }
       ctx.restore();
       ctx.strokeStyle = "#ffffff";
       ctx.lineWidth = 4;

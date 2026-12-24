@@ -8,6 +8,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { cropRect } from "@/lib/photobox/crop";
 
 export type Facing = "user" | "environment";
 export type CameraStatus = "idle" | "requesting" | "ready" | "error";
@@ -173,14 +174,7 @@ export function useCamera() {
     if (!v || !v.videoWidth || !v.videoHeight)
       throw new Error("Kamera belum siap");
 
-    const vw = v.videoWidth;
-    const vh = v.videoHeight;
-    let sw = vw;
-    let sh = vw / aspect;
-    if (sh > vh) {
-      sh = vh;
-      sw = vh * aspect;
-    }
+    const { sx, sy, sw, sh } = cropRect(v.videoWidth, v.videoHeight, aspect);
     const scale = Math.min(1, MAX_CAPTURE_WIDTH / sw);
     const canvas = document.createElement("canvas");
     canvas.width = Math.round(sw * scale);
@@ -192,17 +186,7 @@ export function useCamera() {
       ctx.translate(canvas.width, 0);
       ctx.scale(-1, 1);
     }
-    ctx.drawImage(
-      v,
-      (vw - sw) / 2,
-      (vh - sh) / 2,
-      sw,
-      sh,
-      0,
-      0,
-      canvas.width,
-      canvas.height,
-    );
+    ctx.drawImage(v, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
 
     return new Promise<Blob>((resolve, reject) =>
       canvas.toBlob(
