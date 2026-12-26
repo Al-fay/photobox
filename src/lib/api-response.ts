@@ -5,6 +5,10 @@ export type ApiErrorCode =
   | "VALIDATION_ERROR"
   | "NOT_FOUND"
   | "TEMPLATE_LOCKED"
+  | "CODE_INVALID"
+  | "CODE_USED"
+  | "CODE_EXPIRED"
+  | "SERVICE_UNAVAILABLE"
   | "INTERNAL_ERROR";
 
 /** Data publik yang statis: aman di-cache CDN/browser. */

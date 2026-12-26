@@ -12,9 +12,18 @@ const badge = {
   soon: { variant: "soon", label: "Coming Soon" },
 } as const;
 
-export function TemplateCard({ template }: { template: PhotoTemplate }) {
-  const { variant, label } = badge[template.access];
-  const locked = template.access !== "free";
+export function TemplateCard({
+  template,
+}: {
+  template: PhotoTemplate & { usable?: boolean };
+}) {
+  const usable = template.usable ?? template.access === "free";
+  const locked = !usable;
+  const unlocked = usable && template.access === "premium";
+  const { variant, label } = unlocked
+    ? ({ variant: "free", label: "Terbuka" } as const)
+    : badge[template.access];
+
   return (
     <Card className="flex w-full min-w-0 flex-col gap-4 transition-transform motion-safe:hover:-translate-y-1">
       <div className="flex justify-center py-3">

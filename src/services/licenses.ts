@@ -22,6 +22,7 @@ export interface PublicEntitlement {
   startsAt: string;
   expiresAt: string | null;
   active: boolean;
+  phase: "upcoming" | "active" | "ended";
 }
 
 export type RedeemResult =
@@ -39,7 +40,13 @@ interface Row {
 }
 
 function toPublic({ e, p }: Row, now: Date): PublicEntitlement {
-  const active = e.startsAt <= now && (!e.expiresAt || e.expiresAt > now);
+  const phase =
+    e.startsAt > now
+      ? "upcoming"
+      : e.expiresAt && e.expiresAt <= now
+        ? "ended"
+        : "active";
+
   return {
     productId: p.id,
     productName: p.name,
@@ -47,7 +54,8 @@ function toPublic({ e, p }: Row, now: Date): PublicEntitlement {
     templateSlugs: p.templateSlugs,
     startsAt: e.startsAt.toISOString(),
     expiresAt: e.expiresAt?.toISOString() ?? null,
-    active,
+    active: phase === "active",
+    phase,
   };
 }
 

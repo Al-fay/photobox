@@ -19,8 +19,10 @@ type Status = "ready" | "loading" | "error";
 
 export function TemplateGallery({
   initialItems,
+  unlocked = [],
 }: {
   initialItems: PublicTemplate[];
+  unlocked?: string[];
 }) {
   const [filter, setFilter] = useState<Filter>("all");
   const [items, setItems] = useState(initialItems);
@@ -104,7 +106,11 @@ export function TemplateGallery({
         )}
 
         {status === "ready" && items.length > 0 && (
-          <TemplateGrid items={items} />
+          <TemplateGrid
+            items={items.map((t) =>
+              unlocked.includes(t.slug) ? { ...t, usable: true } : t,
+            )}
+          />
         )}
       </div>
     </div>
