@@ -2,6 +2,8 @@ import { FRAME_ASPECT } from "@/config/photobox";
 import { siteConfig } from "@/config/site";
 import type { PhotoTemplate } from "@/types/template";
 import { applyFilter, type FilterId } from "./filters";
+import { loadSticker } from "./sticker-loader";
+import type { PlacedSticker } from "./sticker-state";
 
 export type ComposeTemplate = Pick<
   PhotoTemplate,
@@ -11,6 +13,10 @@ export interface ComposeOptions {
   scale: 1 | 2;
   showDate: boolean;
   filter?: FilterId;
+  stickers?: Pick<
+    PlacedSticker,
+    "src" | "x" | "y" | "size" | "ratio" | "rot" | "flip"
+  >[];
   date?: Date;
 }
 
@@ -116,7 +122,13 @@ export async function composeStrip(
   template: ComposeTemplate,
   opts: ComposeOptions,
 ): Promise<Blob> {
-  const { scale, showDate, filter = "none", date = new Date() } = opts;
+  const {
+    scale,
+    showDate,
+    filter = "none",
+    stickers = [],
+    date = new Date(),
+  } = opts;
   const L = layoutOf(template);
 
   const canvas = document.createElement("canvas");
@@ -189,6 +201,19 @@ export async function composeStrip(
       L.width / 2,
       midY + 22,
     );
+  }
+
+  ctx.imageSmoothingQuality = "high";
+  for (const s of stickers) {
+    const { el } = await loadSticker(s.src);
+    const w = s.size;
+    const h = s.size / s.ratio;
+    ctx.save();
+    ctx.translate(s.x, s.y);
+    ctx.rotate(s.rot);
+    if (s.flip) ctx.scale(-1, 1);
+    ctx.drawImage(el, -w / 2, -h / 2, w, h);
+    ctx.restore();
   }
 
   return new Promise<Blob>((resolve, reject) =>
