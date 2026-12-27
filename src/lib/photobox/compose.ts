@@ -1,5 +1,12 @@
 import { FRAME_ASPECT } from "@/config/photobox";
 import { siteConfig } from "@/config/site";
+import { faceGeometry, type FaceSource } from "@/lib/beauty/face";
+import {
+  BEAUTY_OFF,
+  beautyActive,
+  type BeautyParams,
+} from "@/lib/beauty/params";
+import { stillEffects } from "@/lib/beauty/still";
 import type { PhotoTemplate } from "@/types/template";
 import { applyFilter, type FilterId } from "./filters";
 import { loadSticker } from "./sticker-loader";
@@ -13,6 +20,8 @@ export interface ComposeOptions {
   scale: 1 | 2;
   showDate: boolean;
   filter?: FilterId;
+  beauty?: BeautyParams;
+  faces?: (FaceSource | null)[];
   stickers?: Pick<
     PlacedSticker,
     "src" | "x" | "y" | "size" | "ratio" | "rot" | "flip"
@@ -126,9 +135,12 @@ export async function composeStrip(
     scale,
     showDate,
     filter = "none",
+    beauty = BEAUTY_OFF,
+    faces = [],
     stickers = [],
     date = new Date(),
   } = opts;
+  const wantBeauty = beautyActive(beauty);
   const L = layoutOf(template);
 
   const canvas = document.createElement("canvas");
@@ -155,11 +167,29 @@ export async function composeStrip(
       ctx.save();
       roundRect(ctx, x, y, L.fw, L.fh, RADIUS);
       ctx.clip();
-      if (filter === "none") {
+
+      const pw = Math.round(L.fw * scale);
+      const ph = Math.round(L.fh * scale);
+      const fx = wantBeauty ? stillEffects() : null;
+      const geom = fx && faces[i] ? faceGeometry(faces[i]!, L.fw / L.fh) : null;
+
+      if (
+        fx &&
+        fx.render({
+          source: bmp,
+          outW: pw,
+          outH: ph,
+          face: geom,
+          beauty,
+          color: filter,
+        })
+      ) {
+        // Percantik dan filter warna dalam satu render di GPU (hanya untuk foto).
+        ctx.drawImage(fx.canvas, x, y, L.fw, L.fh);
+      } else if (filter === "none") {
         ctx.drawImage(bmp, x, y, L.fw, L.fh);
       } else {
-        const pw = Math.round(L.fw * scale);
-        const ph = Math.round(L.fh * scale);
+        // Filter hanya untuk foto (bingkai dan footer tidak ikut berubah).
         const tmp = document.createElement("canvas");
         tmp.width = pw;
         tmp.height = ph;
@@ -171,6 +201,7 @@ export async function composeStrip(
         tctx.putImageData(data, 0, 0);
         ctx.drawImage(tmp, x, y, L.fw, L.fh);
       }
+
       ctx.restore();
       ctx.strokeStyle = "#ffffff";
       ctx.lineWidth = 4;

@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { COUNTDOWN_SECONDS, FLASH_MS, SHOT_GAP_MS } from "@/config/photobox";
 import { sleep } from "@/lib/sleep";
+import { recentLiveFace, rememberFace } from "@/lib/beauty/landmarker";
+import type { BeautyParams } from "@/lib/beauty/params";
 import { makeThumb } from "@/lib/photobox/thumb";
 import type { FilterId } from "@/lib/photobox/filters";
 export interface Shot {
@@ -17,6 +19,8 @@ interface Options {
   aspect: number;
   capture: (aspect: number) => Promise<Blob>;
   filter: FilterId;
+  beauty: BeautyParams;
+  mirrored: boolean;
   onComplete?: () => void;
 }
 
@@ -25,6 +29,8 @@ export function usePhotoSession({
   aspect,
   capture,
   filter,
+  beauty,
+  mirrored,
   onComplete,
 }: Options) {
   const [phase, setPhase] = useState<Phase>("idle");
@@ -64,7 +70,13 @@ export function usePhotoSession({
         const blob = await capture(aspect);
         if (ctrl.signal.aborted)
           throw new DOMException("Aborted", "AbortError");
-        const url = await makeThumb(blob, aspect, filter);
+        const live = recentLiveFace();
+        if (live)
+          rememberFace(blob, {
+            landmarks: live.landmarks,
+            frame: { w: live.w, h: live.h, aspect, mirrored },
+          });
+        const url = await makeThumb(blob, aspect, filter, beauty);
         if (ctrl.signal.aborted) {
           URL.revokeObjectURL(url);
           throw new DOMException("Aborted", "AbortError");
@@ -90,7 +102,7 @@ export function usePhotoSession({
       setFlash(false);
       abortRef.current = null;
     }
-  }, [frames, aspect, capture,filter, onComplete, clear]);
+  }, [frames, aspect, capture, filter, beauty, mirrored, onComplete, clear]);
 
   const cancel = useCallback(() => abortRef.current?.abort(), []);
 

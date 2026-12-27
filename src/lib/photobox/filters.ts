@@ -1,5 +1,5 @@
 /** Penyesuaian warna per piksel. Urutan: saturasi → sepia → kontras → angkat hitam → tint → kecerahan. */
-interface Adjust {
+export interface Adjust {
   saturation?: number; // 1 = normal, 0 = hitam putih
   sepia?: number; // 0..1
   contrast?: number; // 1 = normal
@@ -38,6 +38,21 @@ export const PHOTO_FILTERS = [
 ] as const satisfies readonly { id: string; label: string; adjust?: Adjust }[];
 
 export type FilterId = (typeof PHOTO_FILTERS)[number]["id"];
+
+/** Penyesuaian lengkap (nilai bawaan terisi) untuk dikirim ke shader. */
+export function adjustOf(id: FilterId): Required<Adjust> {
+  const f = PHOTO_FILTERS.find((x) => x.id === id);
+  const a: Adjust = f && "adjust" in f ? f.adjust : {};
+  return {
+    saturation: 1,
+    sepia: 0,
+    contrast: 1,
+    lift: 0,
+    tint: [1, 1, 1],
+    brightness: 0,
+    ...a,
+  };
+}
 
 const clamp = (v: number) => (v < 0 ? 0 : v > 255 ? 255 : v);
 

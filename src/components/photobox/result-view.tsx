@@ -1,5 +1,4 @@
 "use client";
-/* eslint-disable @next/next/no-img-element */
 
 import {
   useCallback,
@@ -10,6 +9,8 @@ import {
   useState,
 } from "react";
 import { Download, Redo2, RotateCcw, Share2, Undo2 } from "lucide-react";
+import { BeautyControls } from "@/components/photobox/beauty-controls";
+import { StickerLayer } from "@/components/photobox/sticker-layer";
 import { Button } from "@/components/ui/button";
 import {
   MAX_STICKERS,
@@ -17,6 +18,14 @@ import {
   type StickerDef,
 } from "@/config/stickers";
 import type { Shot } from "@/hooks/use-photo-session";
+import type { FaceSource } from "@/lib/beauty/face";
+import { facesFor } from "@/lib/beauty/landmarker";
+import {
+  beautyActive,
+  DEFAULT_BEAUTY,
+  resolveBeauty,
+  type BeautySetting,
+} from "@/lib/beauty/params";
 import { composeStrip, layoutOf } from "@/lib/photobox/compose";
 import { canShareFile, downloadBlob, fileName } from "@/lib/photobox/export";
 import { PHOTO_FILTERS, type FilterId } from "@/lib/photobox/filters";
@@ -27,61 +36,93 @@ import {
   type PlacedSticker,
 } from "@/lib/photobox/sticker-state";
 import type { PublicTemplate } from "@/types/template";
-import { StickerLayer } from "@/components/photobox/sticker-layer";
 
 type Base = { key: string; blob: Blob; url: string };
 type Final = { key: string; items: PlacedSticker[]; blob: Blob };
-type Panel = "filter" | "sticker";
+type Panel = "filter" | "beauty" | "sticker";
 
 const SCALES = [
   { value: 1, label: "Standar" },
   { value: 2, label: "Tinggi" },
 ] as const;
 
+interface FacePrep {
+  faces?: (FaceSource | null)[];
+  error: boolean;
+  missing: number;
+}
+
+/** Siapkan titik wajah untuk percantik. Gagal memuat model → percantik dilewati (error = true). */
+async function prepareFaces(blobs: Blob[], active: boolean): Promise<FacePrep> {
+  if (!active) return { error: false, missing: 0 };
+  try {
+    const faces = await facesFor(blobs);
+    return { faces, error: false, missing: faces.filter((f) => !f).length };
+  } catch {
+    return { error: true, missing: 0 };
+  }
+}
+
 export function ResultView({
   template,
   shots,
   initialFilter = "none",
+  initialBeauty = DEFAULT_BEAUTY,
   onRetake,
 }: {
   template: PublicTemplate;
   shots: Shot[];
   initialFilter?: FilterId;
+  initialBeauty?: BeautySetting;
   onRetake: () => void;
 }) {
   const [scale, setScale] = useState<1 | 2>(1);
   const [showDate, setShowDate] = useState(true);
   const [filter, setFilter] = useState<FilterId>(initialFilter);
+  const [beauty, setBeauty] = useState<BeautySetting>(initialBeauty);
   const [panel, setPanel] = useState<Panel>("filter");
   const [result, setResult] = useState<Base | null>(null);
   const [final, setFinal] = useState<Final | null>(null);
   const [failed, setFailed] = useState(false);
+  const [beautyNote, setBeautyNote] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [stickers, dispatch] = useReducer(stickerReducer, initialStickerState);
   const uid = useRef(0);
 
   const { items, selected } = stickers;
-  const key = `${scale}-${showDate}-${filter}`;
+  const params = useMemo(() => resolveBeauty(beauty), [beauty]);
+  const wantBeauty = beautyActive(params);
+  const key = `${scale}-${showDate}-${filter}-${beauty.preset}-${beauty.strength}`;
   const L = layoutOf(template);
 
-  // 1) Strip dasar (foto + filter + bingkai), tanpa stiker. Stiker digambar DOM di atasnya selama mengedit.
+  // 1) Strip dasar (foto + percantik + filter + bingkai), tanpa stiker. Stiker digambar DOM di atasnya selama mengedit.
   useEffect(() => {
     let cancelled = false;
-    composeStrip(
-      shots.map((s) => s.blob),
-      template,
-      { scale, showDate, filter },
-    )
-      .then((blob) => {
-        if (cancelled) return;
-        setFailed(false);
-        setResult({ key, blob, url: URL.createObjectURL(blob) });
-      })
-      .catch(() => !cancelled && setFailed(true));
+    const blobs = shots.map((s) => s.blob);
+    (async () => {
+      const prep = await prepareFaces(blobs, wantBeauty);
+      const blob = await composeStrip(blobs, template, {
+        scale,
+        showDate,
+        filter,
+        beauty: prep.faces ? params : undefined,
+        faces: prep.faces,
+      });
+      if (cancelled) return;
+      setFailed(false);
+      setBeautyNote(
+        prep.error
+          ? "Percantik belum tersedia (berkas model belum terpasang). Foto ditampilkan tanpa efek percantik."
+          : prep.missing > 0
+            ? `Wajah tidak terdeteksi di ${prep.missing} dari ${blobs.length} foto, jadi efek percantik dilewati untuk foto itu.`
+            : null,
+      );
+      setResult({ key, blob, url: URL.createObjectURL(blob) });
+    })().catch(() => !cancelled && setFailed(true));
     return () => {
       cancelled = true;
     };
-  }, [shots, template, scale, showDate, filter, key]);
+  }, [shots, template, scale, showDate, filter, key, params, wantBeauty]);
 
   // Object URL lama dilepas setelah hasil baru menggantikannya.
   useEffect(
@@ -93,20 +134,36 @@ export function ResultView({
   useEffect(() => {
     if (items.length === 0) return;
     let cancelled = false;
+    const blobs = shots.map((s) => s.blob);
     const timer = setTimeout(() => {
-      composeStrip(
-        shots.map((s) => s.blob),
-        template,
-        { scale, showDate, filter, stickers: items },
-      )
-        .then((blob) => !cancelled && setFinal({ key, items, blob }))
-        .catch(() => !cancelled && setFailed(true));
+      (async () => {
+        const prep = await prepareFaces(blobs, wantBeauty);
+        const blob = await composeStrip(blobs, template, {
+          scale,
+          showDate,
+          filter,
+          beauty: prep.faces ? params : undefined,
+          faces: prep.faces,
+          stickers: items,
+        });
+        if (!cancelled) setFinal({ key, items, blob });
+      })().catch(() => !cancelled && setFailed(true));
     }, 300);
     return () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [shots, template, scale, showDate, filter, key, items]);
+  }, [
+    shots,
+    template,
+    scale,
+    showDate,
+    filter,
+    key,
+    items,
+    params,
+    wantBeauty,
+  ]);
 
   const baseBusy = !result || result.key !== key;
   const exportBlob =
@@ -171,11 +228,13 @@ export function ResultView({
         {failed
           ? "Hasilnya gagal disusun."
           : baseBusy
-            ? "Menyusun photostrip…"
+            ? wantBeauty
+              ? "Menyiapkan efek wajah dan menyusun photostrip…"
+              : "Menyusun photostrip…"
             : "Photostrip-mu sudah jadi! Kamera sudah dimatikan."}
       </p>
 
-      <div role="group" aria-label="Alat hias" className="flex gap-2">
+      <div role="group" aria-label="Alat hias" className="flex flex-wrap gap-2">
         <Button
           size="sm"
           variant={panel === "filter" ? "default" : "outline"}
@@ -183,6 +242,14 @@ export function ResultView({
           onClick={() => setPanel("filter")}
         >
           Filter
+        </Button>
+        <Button
+          size="sm"
+          variant={panel === "beauty" ? "default" : "outline"}
+          aria-pressed={panel === "beauty"}
+          onClick={() => setPanel("beauty")}
+        >
+          Percantik{wantBeauty ? " ✓" : ""}
         </Button>
         <Button
           size="sm"
@@ -212,6 +279,15 @@ export function ResultView({
             </Button>
           ))}
         </div>
+      )}
+
+      {panel === "beauty" && (
+        <BeautyControls
+          value={beauty}
+          onChange={setBeauty}
+          status={wantBeauty ? (baseBusy ? "loading" : "ready") : "idle"}
+          note={wantBeauty && !baseBusy ? beautyNote : null}
+        />
       )}
 
       {panel === "sticker" && (

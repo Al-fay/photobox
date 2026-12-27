@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Camera,
   CameraOff,
   Loader2,
   ShieldCheck,
+  Sparkles,
   SwitchCamera,
   X,
 } from "lucide-react";
@@ -19,8 +20,19 @@ import { usePhotoSession } from "@/hooks/use-photo-session";
 import { cn } from "@/lib/utils";
 import type { PublicTemplate } from "@/types/template";
 import { ResultView } from "../photobox/result-view";
-import { useFilterPreview } from "@/hooks/use-filter-preview";
+import {
+  useFilterPreview,
+  type BeautyStatus,
+} from "@/hooks/use-filter-preview";
 import { PHOTO_FILTERS, type FilterId } from "@/lib/photobox/filters";
+import { BeautyControls } from "@/components/photobox/beauty-controls";
+import {
+  BEAUTY_PRESETS,
+  DEFAULT_BEAUTY,
+  beautyActive,
+  resolveBeauty,
+  type BeautySetting,
+} from "@/lib/beauty/params";
 
 export function CameraStudio({ template }: { template: PublicTemplate }) {
   const aspect = FRAME_ASPECT[template.layout];
@@ -40,11 +52,18 @@ export function CameraStudio({ template }: { template: PublicTemplate }) {
   } = useCamera();
   const [filter, setFilter] = useState<FilterId>("none");
   const previewRef = useRef<HTMLCanvasElement>(null);
+  const [beauty, setBeauty] = useState<BeautySetting>(DEFAULT_BEAUTY);
+  const [beautyOpen, setBeautyOpen] = useState(false);
+  const [beautyStatus, setBeautyStatus] = useState<BeautyStatus>("idle");
+  const beautyParams = useMemo(() => resolveBeauty(beauty), [beauty]);
+  const beautyOn = beautyActive(beautyParams);
   const session = usePhotoSession({
     frames: template.frames,
     aspect,
     capture,
     filter,
+    beauty: beautyParams,
+    mirrored: facing === "user",
     onComplete: stopCamera,
   });
   const { cancel, reset } = session;
@@ -71,6 +90,8 @@ export function CameraStudio({ template }: { template: PublicTemplate }) {
     filter,
     aspect,
     enabled: view === "live",
+    beauty: beautyParams,
+    onStatus: setBeautyStatus,
   });
 
   const leave = () => {
@@ -176,22 +197,32 @@ export function CameraStudio({ template }: { template: PublicTemplate }) {
           )}
         />
         {!running && (
-          <div
-            role="group"
-            aria-label="Filter foto"
-            className="absolute inset-x-0 bottom-0 flex gap-2 overflow-x-auto bg-linear-to-t from-black/50 to-transparent px-2 pt-6 pb-2"
-          >
-            {PHOTO_FILTERS.map((f) => (
-              <Button
-                key={f.id}
-                size="sm"
-                variant={filter === f.id ? "default" : "outline"}
-                aria-pressed={filter === f.id}
-                onClick={() => setFilter(f.id)}
+          <div className="flex flex-col gap-2">
+            <Button
+              size="sm"
+              variant={beautyOn ? "default" : "outline"}
+              className="w-fit"
+              aria-expanded={beautyOpen}
+              aria-controls="percantik-panel"
+              onClick={() => setBeautyOpen((o) => !o)}
+            >
+              <Sparkles aria-hidden /> Percantik
+              {beautyOn
+                ? `: ${BEAUTY_PRESETS.find((p) => p.id === beauty.preset)?.label}`
+                : ""}
+            </Button>
+            {beautyOpen && (
+              <div
+                id="percantik-panel"
+                className="rounded-xl border-2 border-border bg-card p-3"
               >
-                {f.label}
-              </Button>
-            ))}
+                <BeautyControls
+                  value={beauty}
+                  onChange={setBeauty}
+                  status={beautyStatus}
+                />
+              </div>
+            )}
           </div>
         )}
 
@@ -307,6 +338,7 @@ export function CameraStudio({ template }: { template: PublicTemplate }) {
           template={template}
           shots={session.shots}
           initialFilter={filter}
+          initialBeauty={beauty}
           onRetake={retakeAll}
         />
       )}

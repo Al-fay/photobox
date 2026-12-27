@@ -3,9 +3,10 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
+    "dev": "tsx scripts/setup-face.ts && next dev",
+    "build": "tsx scripts/setup-face.ts && next build",
     "start": "next start",
+    "setup:face": "tsx scripts/setup-face.ts",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "db:generate": "drizzle-kit generate",
@@ -19,6 +20,7 @@
   "dependencies": {
     "@fontsource-variable/fredoka": "^5.3.1",
     "@fontsource-variable/nunito": "^5.3.1",
+    "@mediapipe/tasks-vision": "^1.5.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "drizzle-orm": "^0.45.4",
